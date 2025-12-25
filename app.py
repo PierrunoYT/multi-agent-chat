@@ -121,6 +121,14 @@ def run_conversation_round(
     agent5_thinking: bool,
 ):
     """Run a conversation where agents discuss with each other."""
+    # DEBUG: Log received model values
+    print(f"[DEBUG] Agent models received:")
+    print(f"  Agent 1: {agent1_model} (enabled={agent1_enabled})")
+    print(f"  Agent 2: {agent2_model} (enabled={agent2_enabled})")
+    print(f"  Agent 3: {agent3_model} (enabled={agent3_enabled})")
+    print(f"  Agent 4: {agent4_model} (enabled={agent4_enabled})")
+    print(f"  Agent 5: {agent5_model} (enabled={agent5_enabled})")
+    
     if not user_input.strip():
         yield conversation, format_conversation_for_display(conversation)
         return
