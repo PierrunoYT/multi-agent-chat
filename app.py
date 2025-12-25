@@ -65,15 +65,23 @@ def call_agent_stream(model: str, system_prompt: str, conversation: list[dict], 
         )
         full_response = ""
         for chunk in stream:
-            if chunk.choices and chunk.choices[0].delta.content:
-                full_response += chunk.choices[0].delta.content
-                yield full_response
+            if chunk.choices and len(chunk.choices) > 0:
+                delta = chunk.choices[0].delta
+                if hasattr(delta, 'content') and delta.content:
+                    full_response += delta.content
+                    yield full_response
         if not full_response:
-            yield "(No response)"
+            yield f"⚠️ No response from {model}. The model may not support this request type or returned empty content."
     except TimeoutError:
         yield f"⚠️ Timeout: {model} took too long to respond."
     except Exception as e:
-        yield f"⚠️ Error from {model}: {str(e)}"
+        error_msg = str(e)
+        if "No endpoints found" in error_msg:
+            yield f"⚠️ Model '{model}' not available. Check the model name on openrouter.ai/models"
+        elif "rate limit" in error_msg.lower():
+            yield f"⚠️ Rate limited on {model}. Please wait and try again."
+        else:
+            yield f"⚠️ Error from {model}: {error_msg}"
 
 
 def format_conversation_for_display(conversation: list[dict]) -> list[dict]:
