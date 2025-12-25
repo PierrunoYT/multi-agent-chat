@@ -1,8 +1,13 @@
 import os
+import json
 import requests
 import gradio as gr
 from openai import OpenAI
 from dotenv import load_dotenv
+from pathlib import Path
+
+SETTINGS_DIR = Path("settings")
+SETTINGS_DIR.mkdir(exist_ok=True)
 
 load_dotenv()
 
@@ -180,6 +185,81 @@ def clear_conversation():
     return [], []
 
 
+def get_saved_presets() -> list[str]:
+    """Get list of saved preset names."""
+    presets = [f.stem for f in SETTINGS_DIR.glob("*.json")]
+    return presets if presets else []
+
+
+def save_settings(
+    preset_name: str,
+    num_rounds: int,
+    enable_thinking: bool,
+    agent1_model: str, agent1_prompt: str, agent1_enabled: bool,
+    agent2_model: str, agent2_prompt: str, agent2_enabled: bool,
+    agent3_model: str, agent3_prompt: str, agent3_enabled: bool,
+    agent4_model: str, agent4_prompt: str, agent4_enabled: bool,
+    agent5_model: str, agent5_prompt: str, agent5_enabled: bool,
+):
+    """Save current settings to a JSON file."""
+    if not preset_name.strip():
+        return gr.update(choices=get_saved_presets()), "⚠️ Enter a preset name"
+    
+    settings = {
+        "num_rounds": num_rounds,
+        "enable_thinking": enable_thinking,
+        "agents": [
+            {"model": agent1_model, "prompt": agent1_prompt, "enabled": agent1_enabled},
+            {"model": agent2_model, "prompt": agent2_prompt, "enabled": agent2_enabled},
+            {"model": agent3_model, "prompt": agent3_prompt, "enabled": agent3_enabled},
+            {"model": agent4_model, "prompt": agent4_prompt, "enabled": agent4_enabled},
+            {"model": agent5_model, "prompt": agent5_prompt, "enabled": agent5_enabled},
+        ]
+    }
+    
+    filepath = SETTINGS_DIR / f"{preset_name.strip()}.json"
+    with open(filepath, "w", encoding="utf-8") as f:
+        json.dump(settings, f, indent=2)
+    
+    return gr.update(choices=get_saved_presets()), f"✅ Saved: {preset_name}"
+
+
+def load_settings(preset_name: str):
+    """Load settings from a JSON file."""
+    if not preset_name:
+        return [gr.update()] * 17 + ["⚠️ Select a preset"]
+    
+    filepath = SETTINGS_DIR / f"{preset_name}.json"
+    if not filepath.exists():
+        return [gr.update()] * 17 + [f"⚠️ Preset not found: {preset_name}"]
+    
+    with open(filepath, "r", encoding="utf-8") as f:
+        settings = json.load(f)
+    
+    agents = settings.get("agents", [])
+    
+    return (
+        settings.get("num_rounds", 1),
+        settings.get("enable_thinking", False),
+        agents[0]["model"] if len(agents) > 0 else gr.update(),
+        agents[0]["prompt"] if len(agents) > 0 else gr.update(),
+        agents[0]["enabled"] if len(agents) > 0 else gr.update(),
+        agents[1]["model"] if len(agents) > 1 else gr.update(),
+        agents[1]["prompt"] if len(agents) > 1 else gr.update(),
+        agents[1]["enabled"] if len(agents) > 1 else gr.update(),
+        agents[2]["model"] if len(agents) > 2 else gr.update(),
+        agents[2]["prompt"] if len(agents) > 2 else gr.update(),
+        agents[2]["enabled"] if len(agents) > 2 else gr.update(),
+        agents[3]["model"] if len(agents) > 3 else gr.update(),
+        agents[3]["prompt"] if len(agents) > 3 else gr.update(),
+        agents[3]["enabled"] if len(agents) > 3 else gr.update(),
+        agents[4]["model"] if len(agents) > 4 else gr.update(),
+        agents[4]["prompt"] if len(agents) > 4 else gr.update(),
+        agents[4]["enabled"] if len(agents) > 4 else gr.update(),
+        f"✅ Loaded: {preset_name}"
+    )
+
+
 with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
     gr.Markdown("# 🤖 Multi-Agent Conversation")
     gr.Markdown("Configure multiple AI agents with different models and prompts, then watch them discuss!")
@@ -280,6 +360,27 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                 value=False,
                 info="Enable extended reasoning for supported models (Claude, DeepSeek, etc.)"
             )
+            
+            gr.Markdown("---")
+            gr.Markdown("### 💾 Presets")
+            
+            with gr.Row():
+                preset_name_input = gr.Textbox(
+                    label="Preset Name",
+                    placeholder="my-debate-setup",
+                    scale=2
+                )
+                save_btn = gr.Button("Save", scale=1)
+            
+            with gr.Row():
+                preset_dropdown = gr.Dropdown(
+                    choices=get_saved_presets(),
+                    label="Load Preset",
+                    scale=2
+                )
+                load_btn = gr.Button("Load", scale=1)
+            
+            preset_status = gr.Textbox(label="Status", interactive=False, max_lines=1)
         
         # Chat Panel
         with gr.Column(scale=2):
@@ -343,6 +444,37 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
     clear_btn.click(
         fn=clear_conversation,
         outputs=[conversation_state, chatbot]
+    )
+    
+    # Save/Load preset handlers
+    save_btn.click(
+        fn=save_settings,
+        inputs=[
+            preset_name_input,
+            num_rounds,
+            enable_thinking,
+            agent1_model, agent1_prompt, agent1_enabled,
+            agent2_model, agent2_prompt, agent2_enabled,
+            agent3_model, agent3_prompt, agent3_enabled,
+            agent4_model, agent4_prompt, agent4_enabled,
+            agent5_model, agent5_prompt, agent5_enabled,
+        ],
+        outputs=[preset_dropdown, preset_status]
+    )
+    
+    load_btn.click(
+        fn=load_settings,
+        inputs=[preset_dropdown],
+        outputs=[
+            num_rounds,
+            enable_thinking,
+            agent1_model, agent1_prompt, agent1_enabled,
+            agent2_model, agent2_prompt, agent2_enabled,
+            agent3_model, agent3_prompt, agent3_enabled,
+            agent4_model, agent4_prompt, agent4_enabled,
+            agent5_model, agent5_prompt, agent5_enabled,
+            preset_status
+        ]
     )
 
 
