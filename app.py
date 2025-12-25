@@ -82,12 +82,12 @@ def run_conversation_round(
     agent3_prompt: str,
     agent3_enabled: bool,
 ):
-    """Run a conversation round with all enabled agents."""
+    """Run a conversation where agents discuss with each other."""
     if not user_input.strip():
         yield conversation, format_conversation_for_display(conversation)
         return
     
-    # Add user message
+    # Add user message as the topic to discuss
     conversation = conversation + [{"role": "user", "content": user_input, "agent": "User"}]
     yield conversation, format_conversation_for_display(conversation)
     
@@ -99,20 +99,45 @@ def run_conversation_round(
     if agent3_enabled:
         agents.append(("Agent 3", agent3_model, agent3_prompt))
     
-    if not agents:
-        yield conversation, format_conversation_for_display(conversation)
+    if len(agents) < 2:
+        # Need at least 2 agents to have a conversation
+        if agents:
+            agent_name, model, prompt = agents[0]
+            api_conversation = [{"role": "user", "content": user_input}]
+            response = call_agent(model, prompt, api_conversation)
+            conversation = conversation + [{
+                "role": "assistant",
+                "content": response,
+                "agent": f"{agent_name} ({model.split('/')[-1]})"
+            }]
+            yield conversation, format_conversation_for_display(conversation)
         return
     
-    # Run conversation for specified rounds
+    # Multi-agent discussion: agents take turns responding to each other
     for round_num in range(num_rounds):
-        for agent_name, model, prompt in agents:
-            # Build conversation context (without agent tags for the API)
-            api_conversation = [
-                {"role": msg["role"], "content": f"[{msg.get('agent', 'Unknown')}]: {msg['content']}"}
-                for msg in conversation
-            ]
+        for i, (agent_name, model, prompt) in enumerate(agents):
+            # Build conversation context showing who said what
+            other_agents = [a[0] for j, a in enumerate(agents) if j != i]
+            discussion_prompt = f"""{prompt}
+
+You are in a discussion with other AI agents: {', '.join(other_agents)}.
+Respond to the ongoing conversation. Build on, challenge, or add to what others have said.
+Keep responses concise (2-3 paragraphs max). Address other agents directly when relevant."""
+
+            # Format messages for the API - all previous messages as context
+            api_messages = []
+            for msg in conversation:
+                agent_label = msg.get('agent', 'Unknown')
+                if msg["role"] == "user":
+                    api_messages.append({"role": "user", "content": msg["content"]})
+                else:
+                    # Show other agents' messages as "user" role so this agent responds to them
+                    api_messages.append({
+                        "role": "user", 
+                        "content": f"[{agent_label}]: {msg['content']}"
+                    })
             
-            response = call_agent(model, prompt, api_conversation)
+            response = call_agent(model, discussion_prompt, api_messages)
             conversation = conversation + [{
                 "role": "assistant",
                 "content": response,
