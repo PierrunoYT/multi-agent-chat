@@ -29,5 +29,5 @@ flagged/
 .DS_Store
 Thumbs.db
 
-# Settings (optional - remove if you want to track presets)
-# settings/
+# Settings/presets
+settings/
