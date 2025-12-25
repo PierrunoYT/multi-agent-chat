@@ -39,17 +39,22 @@ DEFAULT_PROMPTS = {
 }
 
 
-def call_agent_stream(model: str, system_prompt: str, conversation: list[dict]):
+def call_agent_stream(model: str, system_prompt: str, conversation: list[dict], enable_thinking: bool = False):
     """Call an agent with streaming. Yields partial responses."""
     messages = [{"role": "system", "content": system_prompt}] + conversation
+    
+    extra_body = {}
+    if enable_thinking:
+        extra_body["reasoning"] = {"effort": "medium"}
     
     try:
         stream = client.chat.completions.create(
             model=model,
             messages=messages,
-            max_tokens=1024,
-            timeout=60,
+            max_tokens=4096 if enable_thinking else 1024,
+            timeout=120 if enable_thinking else 60,
             stream=True,
+            extra_body=extra_body if extra_body else None,
         )
         full_response = ""
         for chunk in stream:
@@ -79,6 +84,7 @@ def run_conversation_round(
     user_input: str,
     conversation: list[dict],
     num_rounds: int,
+    enable_thinking: bool,
     agent1_model: str,
     agent1_prompt: str,
     agent1_enabled: bool,
@@ -112,7 +118,7 @@ def run_conversation_round(
             agent_name, model, prompt = agents[0]
             api_conversation = [{"role": "user", "content": user_input}]
             agent_label = f"{agent_name} ({model.split('/')[-1]})"
-            for partial in call_agent_stream(model, prompt, api_conversation):
+            for partial in call_agent_stream(model, prompt, api_conversation, enable_thinking):
                 temp_conv = conversation + [{
                     "role": "assistant",
                     "content": partial,
@@ -147,7 +153,7 @@ Keep responses concise (2-3 paragraphs max). Address other agents directly when 
                     })
             
             agent_label = f"{agent_name} ({model.split('/')[-1]})"
-            for partial in call_agent_stream(model, discussion_prompt, api_messages):
+            for partial in call_agent_stream(model, discussion_prompt, api_messages, enable_thinking):
                 temp_conv = conversation + [{
                     "role": "assistant",
                     "content": partial,
@@ -226,6 +232,12 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                 label="Conversation Rounds",
                 info="How many times each agent responds per user message"
             )
+            
+            enable_thinking = gr.Checkbox(
+                label="🧠 Enable Thinking/Reasoning",
+                value=False,
+                info="Enable extended reasoning for supported models (Claude, DeepSeek, etc.)"
+            )
         
         # Chat Panel
         with gr.Column(scale=2):
@@ -254,6 +266,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
             user_input,
             conversation_state,
             num_rounds,
+            enable_thinking,
             agent1_model, agent1_prompt, agent1_enabled,
             agent2_model, agent2_prompt, agent2_enabled,
             agent3_model, agent3_prompt, agent3_enabled,
@@ -270,6 +283,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
             user_input,
             conversation_state,
             num_rounds,
+            enable_thinking,
             agent1_model, agent1_prompt, agent1_enabled,
             agent2_model, agent2_prompt, agent2_enabled,
             agent3_model, agent3_prompt, agent3_enabled,
