@@ -99,22 +99,26 @@ def run_conversation_round(
     user_input: str,
     conversation: list[dict],
     num_rounds: int,
-    enable_thinking: bool,
     agent1_model: str,
     agent1_prompt: str,
     agent1_enabled: bool,
+    agent1_thinking: bool,
     agent2_model: str,
     agent2_prompt: str,
     agent2_enabled: bool,
+    agent2_thinking: bool,
     agent3_model: str,
     agent3_prompt: str,
     agent3_enabled: bool,
+    agent3_thinking: bool,
     agent4_model: str,
     agent4_prompt: str,
     agent4_enabled: bool,
+    agent4_thinking: bool,
     agent5_model: str,
     agent5_prompt: str,
     agent5_enabled: bool,
+    agent5_thinking: bool,
 ):
     """Run a conversation where agents discuss with each other."""
     if not user_input.strip():
@@ -127,23 +131,23 @@ def run_conversation_round(
     
     agents = []
     if agent1_enabled:
-        agents.append(("Agent 1", agent1_model, agent1_prompt))
+        agents.append(("Agent 1", agent1_model, agent1_prompt, agent1_thinking))
     if agent2_enabled:
-        agents.append(("Agent 2", agent2_model, agent2_prompt))
+        agents.append(("Agent 2", agent2_model, agent2_prompt, agent2_thinking))
     if agent3_enabled:
-        agents.append(("Agent 3", agent3_model, agent3_prompt))
+        agents.append(("Agent 3", agent3_model, agent3_prompt, agent3_thinking))
     if agent4_enabled:
-        agents.append(("Agent 4", agent4_model, agent4_prompt))
+        agents.append(("Agent 4", agent4_model, agent4_prompt, agent4_thinking))
     if agent5_enabled:
-        agents.append(("Agent 5", agent5_model, agent5_prompt))
+        agents.append(("Agent 5", agent5_model, agent5_prompt, agent5_thinking))
     
     if len(agents) < 2:
         # Need at least 2 agents to have a conversation
         if agents:
-            agent_name, model, prompt = agents[0]
+            agent_name, model, prompt, thinking = agents[0]
             api_conversation = [{"role": "user", "content": user_input}]
-            agent_label = f"{agent_name} ({model.split('/')[-1]})"
-            for partial in call_agent_stream(model, prompt, api_conversation, enable_thinking):
+            agent_label = f"{agent_name} ({model.split('/')[-1]})" + (" 🧠" if thinking else "")
+            for partial in call_agent_stream(model, prompt, api_conversation, thinking):
                 temp_conv = conversation + [{
                     "role": "assistant",
                     "content": partial,
@@ -155,7 +159,7 @@ def run_conversation_round(
     
     # Multi-agent discussion: agents take turns responding to each other
     for round_num in range(num_rounds):
-        for i, (agent_name, model, prompt) in enumerate(agents):
+        for i, (agent_name, model, prompt, thinking) in enumerate(agents):
             # Build conversation context showing who said what
             other_agents = [a[0] for j, a in enumerate(agents) if j != i]
             discussion_prompt = f"""{prompt}
@@ -167,18 +171,18 @@ Keep responses concise (2-3 paragraphs max). Address other agents directly when 
             # Format messages for the API - all previous messages as context
             api_messages = []
             for msg in conversation:
-                agent_label = msg.get('agent', 'Unknown')
+                msg_agent = msg.get('agent', 'Unknown')
                 if msg["role"] == "user":
                     api_messages.append({"role": "user", "content": msg["content"]})
                 else:
                     # Show other agents' messages as "user" role so this agent responds to them
                     api_messages.append({
                         "role": "user", 
-                        "content": f"[{agent_label}]: {msg['content']}"
+                        "content": f"[{msg_agent}]: {msg['content']}"
                     })
             
-            agent_label = f"{agent_name} ({model.split('/')[-1]})"
-            for partial in call_agent_stream(model, discussion_prompt, api_messages, enable_thinking):
+            agent_label = f"{agent_name} ({model.split('/')[-1]})" + (" 🧠" if thinking else "")
+            for partial in call_agent_stream(model, discussion_prompt, api_messages, thinking):
                 temp_conv = conversation + [{
                     "role": "assistant",
                     "content": partial,
@@ -235,13 +239,12 @@ def get_saved_presets() -> list[str]:
 def save_settings(
     preset_name: str,
     num_rounds: int,
-    enable_thinking: bool,
     summarizer: str,
-    agent1_model: str, agent1_prompt: str, agent1_enabled: bool,
-    agent2_model: str, agent2_prompt: str, agent2_enabled: bool,
-    agent3_model: str, agent3_prompt: str, agent3_enabled: bool,
-    agent4_model: str, agent4_prompt: str, agent4_enabled: bool,
-    agent5_model: str, agent5_prompt: str, agent5_enabled: bool,
+    agent1_model: str, agent1_prompt: str, agent1_enabled: bool, agent1_thinking: bool,
+    agent2_model: str, agent2_prompt: str, agent2_enabled: bool, agent2_thinking: bool,
+    agent3_model: str, agent3_prompt: str, agent3_enabled: bool, agent3_thinking: bool,
+    agent4_model: str, agent4_prompt: str, agent4_enabled: bool, agent4_thinking: bool,
+    agent5_model: str, agent5_prompt: str, agent5_enabled: bool, agent5_thinking: bool,
 ):
     """Save current settings to a JSON file."""
     if not preset_name.strip():
@@ -249,14 +252,13 @@ def save_settings(
     
     settings = {
         "num_rounds": num_rounds,
-        "enable_thinking": enable_thinking,
         "summarizer_model": summarizer,
         "agents": [
-            {"model": agent1_model, "prompt": agent1_prompt, "enabled": agent1_enabled},
-            {"model": agent2_model, "prompt": agent2_prompt, "enabled": agent2_enabled},
-            {"model": agent3_model, "prompt": agent3_prompt, "enabled": agent3_enabled},
-            {"model": agent4_model, "prompt": agent4_prompt, "enabled": agent4_enabled},
-            {"model": agent5_model, "prompt": agent5_prompt, "enabled": agent5_enabled},
+            {"model": agent1_model, "prompt": agent1_prompt, "enabled": agent1_enabled, "thinking": agent1_thinking},
+            {"model": agent2_model, "prompt": agent2_prompt, "enabled": agent2_enabled, "thinking": agent2_thinking},
+            {"model": agent3_model, "prompt": agent3_prompt, "enabled": agent3_enabled, "thinking": agent3_thinking},
+            {"model": agent4_model, "prompt": agent4_prompt, "enabled": agent4_enabled, "thinking": agent4_thinking},
+            {"model": agent5_model, "prompt": agent5_prompt, "enabled": agent5_enabled, "thinking": agent5_thinking},
         ]
     }
     
@@ -270,11 +272,11 @@ def save_settings(
 def load_settings(preset_name: str):
     """Load settings from a JSON file."""
     if not preset_name:
-        return [gr.update()] * 18 + ["⚠️ Select a preset"]
+        return [gr.update()] * 22 + ["⚠️ Select a preset"]
     
     filepath = SETTINGS_DIR / f"{preset_name}.json"
     if not filepath.exists():
-        return [gr.update()] * 18 + [f"⚠️ Preset not found: {preset_name}"]
+        return [gr.update()] * 22 + [f"⚠️ Preset not found: {preset_name}"]
     
     with open(filepath, "r", encoding="utf-8") as f:
         settings = json.load(f)
@@ -283,23 +285,27 @@ def load_settings(preset_name: str):
     
     return (
         settings.get("num_rounds", 1),
-        settings.get("enable_thinking", False),
         settings.get("summarizer_model", "anthropic/claude-sonnet-4"),
         agents[0]["model"] if len(agents) > 0 else gr.update(),
         agents[0]["prompt"] if len(agents) > 0 else gr.update(),
         agents[0]["enabled"] if len(agents) > 0 else gr.update(),
+        agents[0].get("thinking", False) if len(agents) > 0 else gr.update(),
         agents[1]["model"] if len(agents) > 1 else gr.update(),
         agents[1]["prompt"] if len(agents) > 1 else gr.update(),
         agents[1]["enabled"] if len(agents) > 1 else gr.update(),
+        agents[1].get("thinking", False) if len(agents) > 1 else gr.update(),
         agents[2]["model"] if len(agents) > 2 else gr.update(),
         agents[2]["prompt"] if len(agents) > 2 else gr.update(),
         agents[2]["enabled"] if len(agents) > 2 else gr.update(),
+        agents[2].get("thinking", False) if len(agents) > 2 else gr.update(),
         agents[3]["model"] if len(agents) > 3 else gr.update(),
         agents[3]["prompt"] if len(agents) > 3 else gr.update(),
         agents[3]["enabled"] if len(agents) > 3 else gr.update(),
+        agents[3].get("thinking", False) if len(agents) > 3 else gr.update(),
         agents[4]["model"] if len(agents) > 4 else gr.update(),
         agents[4]["prompt"] if len(agents) > 4 else gr.update(),
         agents[4]["enabled"] if len(agents) > 4 else gr.update(),
+        agents[4].get("thinking", False) if len(agents) > 4 else gr.update(),
         f"✅ Loaded: {preset_name}"
     )
 
@@ -324,6 +330,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                     filterable=True,
                     allow_custom_value=True,
                 )
+                agent1_thinking = gr.Checkbox(label="🧠 Thinking", value=False, info="Enable reasoning")
                 agent1_prompt = gr.Textbox(
                     label="System Prompt",
                     value=DEFAULT_PROMPTS["Agent 1"],
@@ -339,6 +346,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                     filterable=True,
                     allow_custom_value=True,
                 )
+                agent2_thinking = gr.Checkbox(label="🧠 Thinking", value=True, info="Enable reasoning")
                 agent2_prompt = gr.Textbox(
                     label="System Prompt",
                     value=DEFAULT_PROMPTS["Agent 2"],
@@ -354,6 +362,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                     filterable=True,
                     allow_custom_value=True,
                 )
+                agent3_thinking = gr.Checkbox(label="🧠 Thinking", value=False, info="Enable reasoning")
                 agent3_prompt = gr.Textbox(
                     label="System Prompt",
                     value=DEFAULT_PROMPTS["Agent 3"],
@@ -369,6 +378,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                     filterable=True,
                     allow_custom_value=True,
                 )
+                agent4_thinking = gr.Checkbox(label="🧠 Thinking", value=False, info="Enable reasoning")
                 agent4_prompt = gr.Textbox(
                     label="System Prompt",
                     value=DEFAULT_PROMPTS["Agent 4"],
@@ -384,6 +394,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                     filterable=True,
                     allow_custom_value=True,
                 )
+                agent5_thinking = gr.Checkbox(label="🧠 Thinking", value=False, info="Enable reasoning")
                 agent5_prompt = gr.Textbox(
                     label="System Prompt",
                     value=DEFAULT_PROMPTS["Agent 5"],
@@ -399,11 +410,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                 info="How many times each agent responds per user message"
             )
             
-            enable_thinking = gr.Checkbox(
-                label="🧠 Enable Thinking/Reasoning",
-                value=False,
-                info="Enable extended reasoning for supported models (Claude, DeepSeek, etc.)"
-            )
+
             
             gr.Markdown("---")
             gr.Markdown("### 📝 Summarizer")
@@ -467,12 +474,11 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
             user_input,
             conversation_state,
             num_rounds,
-            enable_thinking,
-            agent1_model, agent1_prompt, agent1_enabled,
-            agent2_model, agent2_prompt, agent2_enabled,
-            agent3_model, agent3_prompt, agent3_enabled,
-            agent4_model, agent4_prompt, agent4_enabled,
-            agent5_model, agent5_prompt, agent5_enabled,
+            agent1_model, agent1_prompt, agent1_enabled, agent1_thinking,
+            agent2_model, agent2_prompt, agent2_enabled, agent2_thinking,
+            agent3_model, agent3_prompt, agent3_enabled, agent3_thinking,
+            agent4_model, agent4_prompt, agent4_enabled, agent4_thinking,
+            agent5_model, agent5_prompt, agent5_enabled, agent5_thinking,
         ],
         outputs=[conversation_state, chatbot],
     ).then(
@@ -486,12 +492,11 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
             user_input,
             conversation_state,
             num_rounds,
-            enable_thinking,
-            agent1_model, agent1_prompt, agent1_enabled,
-            agent2_model, agent2_prompt, agent2_enabled,
-            agent3_model, agent3_prompt, agent3_enabled,
-            agent4_model, agent4_prompt, agent4_enabled,
-            agent5_model, agent5_prompt, agent5_enabled,
+            agent1_model, agent1_prompt, agent1_enabled, agent1_thinking,
+            agent2_model, agent2_prompt, agent2_enabled, agent2_thinking,
+            agent3_model, agent3_prompt, agent3_enabled, agent3_thinking,
+            agent4_model, agent4_prompt, agent4_enabled, agent4_thinking,
+            agent5_model, agent5_prompt, agent5_enabled, agent5_thinking,
         ],
         outputs=[conversation_state, chatbot],
     ).then(
@@ -516,13 +521,12 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
         inputs=[
             preset_name_input,
             num_rounds,
-            enable_thinking,
             summarizer_model,
-            agent1_model, agent1_prompt, agent1_enabled,
-            agent2_model, agent2_prompt, agent2_enabled,
-            agent3_model, agent3_prompt, agent3_enabled,
-            agent4_model, agent4_prompt, agent4_enabled,
-            agent5_model, agent5_prompt, agent5_enabled,
+            agent1_model, agent1_prompt, agent1_enabled, agent1_thinking,
+            agent2_model, agent2_prompt, agent2_enabled, agent2_thinking,
+            agent3_model, agent3_prompt, agent3_enabled, agent3_thinking,
+            agent4_model, agent4_prompt, agent4_enabled, agent4_thinking,
+            agent5_model, agent5_prompt, agent5_enabled, agent5_thinking,
         ],
         outputs=[preset_dropdown, preset_status]
     )
@@ -532,13 +536,12 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
         inputs=[preset_dropdown],
         outputs=[
             num_rounds,
-            enable_thinking,
             summarizer_model,
-            agent1_model, agent1_prompt, agent1_enabled,
-            agent2_model, agent2_prompt, agent2_enabled,
-            agent3_model, agent3_prompt, agent3_enabled,
-            agent4_model, agent4_prompt, agent4_enabled,
-            agent5_model, agent5_prompt, agent5_enabled,
+            agent1_model, agent1_prompt, agent1_enabled, agent1_thinking,
+            agent2_model, agent2_prompt, agent2_enabled, agent2_thinking,
+            agent3_model, agent3_prompt, agent3_enabled, agent3_thinking,
+            agent4_model, agent4_prompt, agent4_enabled, agent4_thinking,
+            agent5_model, agent5_prompt, agent5_enabled, agent5_thinking,
             preset_status
         ]
     )
