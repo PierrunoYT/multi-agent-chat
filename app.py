@@ -39,22 +39,29 @@ DEFAULT_PROMPTS = {
 }
 
 
-def call_agent(model: str, system_prompt: str, conversation: list[dict]) -> str:
-    """Call an agent with the given model, system prompt, and conversation history."""
+def call_agent_stream(model: str, system_prompt: str, conversation: list[dict]):
+    """Call an agent with streaming. Yields partial responses."""
     messages = [{"role": "system", "content": system_prompt}] + conversation
     
     try:
-        response = client.chat.completions.create(
+        stream = client.chat.completions.create(
             model=model,
             messages=messages,
             max_tokens=1024,
             timeout=60,
+            stream=True,
         )
-        return response.choices[0].message.content or ""
+        full_response = ""
+        for chunk in stream:
+            if chunk.choices and chunk.choices[0].delta.content:
+                full_response += chunk.choices[0].delta.content
+                yield full_response
+        if not full_response:
+            yield "(No response)"
     except TimeoutError:
-        return f"⚠️ Timeout: {model} took too long to respond."
+        yield f"⚠️ Timeout: {model} took too long to respond."
     except Exception as e:
-        return f"⚠️ Error from {model}: {str(e)}"
+        yield f"⚠️ Error from {model}: {str(e)}"
 
 
 def format_conversation_for_display(conversation: list[dict]) -> list[dict]:
@@ -104,13 +111,15 @@ def run_conversation_round(
         if agents:
             agent_name, model, prompt = agents[0]
             api_conversation = [{"role": "user", "content": user_input}]
-            response = call_agent(model, prompt, api_conversation)
-            conversation = conversation + [{
-                "role": "assistant",
-                "content": response,
-                "agent": f"{agent_name} ({model.split('/')[-1]})"
-            }]
-            yield conversation, format_conversation_for_display(conversation)
+            agent_label = f"{agent_name} ({model.split('/')[-1]})"
+            for partial in call_agent_stream(model, prompt, api_conversation):
+                temp_conv = conversation + [{
+                    "role": "assistant",
+                    "content": partial,
+                    "agent": agent_label
+                }]
+                yield temp_conv, format_conversation_for_display(temp_conv)
+            conversation = temp_conv
         return
     
     # Multi-agent discussion: agents take turns responding to each other
@@ -137,13 +146,15 @@ Keep responses concise (2-3 paragraphs max). Address other agents directly when 
                         "content": f"[{agent_label}]: {msg['content']}"
                     })
             
-            response = call_agent(model, discussion_prompt, api_messages)
-            conversation = conversation + [{
-                "role": "assistant",
-                "content": response,
-                "agent": f"{agent_name} ({model.split('/')[-1]})"
-            }]
-            yield conversation, format_conversation_for_display(conversation)
+            agent_label = f"{agent_name} ({model.split('/')[-1]})"
+            for partial in call_agent_stream(model, discussion_prompt, api_messages):
+                temp_conv = conversation + [{
+                    "role": "assistant",
+                    "content": partial,
+                    "agent": agent_label
+                }]
+                yield temp_conv, format_conversation_for_display(temp_conv)
+            conversation = temp_conv
 
 
 def clear_conversation():
