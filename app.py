@@ -325,7 +325,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                 agent1_enabled = gr.Checkbox(label="Enabled", value=True)
                 agent1_model = gr.Dropdown(
                     choices=AVAILABLE_MODELS,
-                    value="anthropic/claude-sonnet-4",
+                    value="openai/gpt-5.2-chat",
                     label="Model",
                     filterable=True,
                     allow_custom_value=True,
@@ -353,11 +353,11 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                     lines=3
                 )
             
-            with gr.Accordion("Agent 3 - Creative Problem Solver", open=False):
-                agent3_enabled = gr.Checkbox(label="Enabled", value=False)
+            with gr.Accordion("Agent 3 - Creative Problem Solver", open=True):
+                agent3_enabled = gr.Checkbox(label="Enabled", value=True)
                 agent3_model = gr.Dropdown(
                     choices=AVAILABLE_MODELS,
-                    value="anthropic/claude-opus-4",
+                    value="anthropic/claude-opus-4.5",
                     label="Model",
                     filterable=True,
                     allow_custom_value=True,
@@ -373,7 +373,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                 agent4_enabled = gr.Checkbox(label="Enabled", value=False)
                 agent4_model = gr.Dropdown(
                     choices=AVAILABLE_MODELS,
-                    value="x-ai/grok-3",
+                    value="x-ai/grok-4",
                     label="Model",
                     filterable=True,
                     allow_custom_value=True,
@@ -389,7 +389,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                 agent5_enabled = gr.Checkbox(label="Enabled", value=False)
                 agent5_model = gr.Dropdown(
                     choices=AVAILABLE_MODELS,
-                    value="google/gemini-2.5-pro",
+                    value="google/gemini-3-pro-preview",
                     label="Model",
                     filterable=True,
                     allow_custom_value=True,
@@ -417,7 +417,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
             
             summarizer_model = gr.Dropdown(
                 choices=AVAILABLE_MODELS,
-                value="anthropic/claude-sonnet-4",
+                value="deepseek/deepseek-v3.2",
                 label="Summarizer Model",
                 filterable=True,
                 allow_custom_value=True,
