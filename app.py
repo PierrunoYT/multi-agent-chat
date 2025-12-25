@@ -394,7 +394,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                     filterable=True,
                     allow_custom_value=True,
                 )
-                agent5_thinking = gr.Checkbox(label="🧠 Thinking", value=False, info="Enable reasoning")
+                agent5_thinking = gr.Checkbox(label="🧠 Thinking", value=True, info="Enable reasoning")
                 agent5_prompt = gr.Textbox(
                     label="System Prompt",
                     value=DEFAULT_PROMPTS["Agent 5"],

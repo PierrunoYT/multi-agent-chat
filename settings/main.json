@@ -30,7 +30,7 @@
       "model": "google/gemini-3-pro-preview",
       "prompt": "You are a synthesizer. Find common ground between different viewpoints and build unified conclusions.",
       "enabled": false,
-      "thinking": false
+      "thinking": true
     }
   ]
 }
