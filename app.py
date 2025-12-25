@@ -1,0 +1,254 @@
+import os
+import requests
+import gradio as gr
+from openai import OpenAI
+from dotenv import load_dotenv
+
+load_dotenv()
+
+client = OpenAI(
+    base_url="https://openrouter.ai/api/v1",
+    api_key=os.getenv("OPENROUTER_API_KEY", "")
+)
+
+
+def fetch_available_models() -> list[str]:
+    """Fetch all available models from OpenRouter API."""
+    try:
+        response = requests.get("https://openrouter.ai/api/v1/models")
+        response.raise_for_status()
+        models = response.json().get("data", [])
+        return sorted([model["id"] for model in models])
+    except Exception as e:
+        print(f"Failed to fetch models: {e}")
+        return [
+            "openai/gpt-4o",
+            "openai/gpt-4o-mini",
+            "anthropic/claude-sonnet-4",
+            "google/gemini-2.0-flash-001",
+            "meta-llama/llama-3.3-70b-instruct",
+        ]
+
+
+AVAILABLE_MODELS = fetch_available_models()
+
+DEFAULT_PROMPTS = {
+    "Agent 1": "You are a helpful AI assistant. Be concise and informative.",
+    "Agent 2": "You are a critical thinker who challenges ideas constructively. Question assumptions and offer alternative perspectives.",
+    "Agent 3": "You are a creative problem solver. Think outside the box and suggest innovative solutions.",
+}
+
+
+def call_agent(model: str, system_prompt: str, conversation: list[dict]) -> str:
+    """Call an agent with the given model, system prompt, and conversation history."""
+    messages = [{"role": "system", "content": system_prompt}] + conversation
+    
+    try:
+        response = client.chat.completions.create(
+            model=model,
+            messages=messages,
+            max_tokens=1024,
+            timeout=60,
+        )
+        return response.choices[0].message.content or ""
+    except TimeoutError:
+        return f"⚠️ Timeout: {model} took too long to respond."
+    except Exception as e:
+        return f"⚠️ Error from {model}: {str(e)}"
+
+
+def format_conversation_for_display(conversation: list[dict]) -> list[dict]:
+    """Format conversation for Gradio Chatbot display."""
+    display = []
+    for msg in conversation:
+        display.append({
+            "role": msg["role"],
+            "content": f"**[{msg.get('agent', 'User')}]**\n\n{msg['content']}"
+        })
+    return display
+
+
+def run_conversation_round(
+    user_input: str,
+    conversation: list[dict],
+    num_rounds: int,
+    agent1_model: str,
+    agent1_prompt: str,
+    agent1_enabled: bool,
+    agent2_model: str,
+    agent2_prompt: str,
+    agent2_enabled: bool,
+    agent3_model: str,
+    agent3_prompt: str,
+    agent3_enabled: bool,
+):
+    """Run a conversation round with all enabled agents."""
+    if not user_input.strip():
+        yield conversation, format_conversation_for_display(conversation)
+        return
+    
+    # Add user message
+    conversation = conversation + [{"role": "user", "content": user_input, "agent": "User"}]
+    yield conversation, format_conversation_for_display(conversation)
+    
+    agents = []
+    if agent1_enabled:
+        agents.append(("Agent 1", agent1_model, agent1_prompt))
+    if agent2_enabled:
+        agents.append(("Agent 2", agent2_model, agent2_prompt))
+    if agent3_enabled:
+        agents.append(("Agent 3", agent3_model, agent3_prompt))
+    
+    if not agents:
+        yield conversation, format_conversation_for_display(conversation)
+        return
+    
+    # Run conversation for specified rounds
+    for round_num in range(num_rounds):
+        for agent_name, model, prompt in agents:
+            # Build conversation context (without agent tags for the API)
+            api_conversation = [
+                {"role": msg["role"], "content": f"[{msg.get('agent', 'Unknown')}]: {msg['content']}"}
+                for msg in conversation
+            ]
+            
+            response = call_agent(model, prompt, api_conversation)
+            conversation = conversation + [{
+                "role": "assistant",
+                "content": response,
+                "agent": f"{agent_name} ({model.split('/')[-1]})"
+            }]
+            yield conversation, format_conversation_for_display(conversation)
+
+
+def clear_conversation():
+    """Clear the conversation history."""
+    return [], []
+
+
+with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
+    gr.Markdown("# 🤖 Multi-Agent Conversation")
+    gr.Markdown("Configure multiple AI agents with different models and prompts, then watch them discuss!")
+    
+    conversation_state = gr.State([])
+    
+    with gr.Row():
+        # Agent Configuration Panel
+        with gr.Column(scale=1):
+            gr.Markdown("## Agent Configuration")
+            
+            with gr.Accordion("Agent 1", open=True):
+                agent1_enabled = gr.Checkbox(label="Enabled", value=True)
+                agent1_model = gr.Dropdown(
+                    choices=AVAILABLE_MODELS,
+                    value="openai/gpt-4o",
+                    label="Model",
+                    filterable=True,
+                    allow_custom_value=True,
+                )
+                agent1_prompt = gr.Textbox(
+                    label="System Prompt",
+                    value=DEFAULT_PROMPTS["Agent 1"],
+                    lines=3
+                )
+            
+            with gr.Accordion("Agent 2", open=True):
+                agent2_enabled = gr.Checkbox(label="Enabled", value=True)
+                agent2_model = gr.Dropdown(
+                    choices=AVAILABLE_MODELS,
+                    value="anthropic/claude-sonnet-4",
+                    label="Model",
+                    filterable=True,
+                    allow_custom_value=True,
+                )
+                agent2_prompt = gr.Textbox(
+                    label="System Prompt",
+                    value=DEFAULT_PROMPTS["Agent 2"],
+                    lines=3
+                )
+            
+            with gr.Accordion("Agent 3", open=False):
+                agent3_enabled = gr.Checkbox(label="Enabled", value=False)
+                agent3_model = gr.Dropdown(
+                    choices=AVAILABLE_MODELS,
+                    value="google/gemini-2.0-flash-001",
+                    label="Model",
+                    filterable=True,
+                    allow_custom_value=True,
+                )
+                agent3_prompt = gr.Textbox(
+                    label="System Prompt",
+                    value=DEFAULT_PROMPTS["Agent 3"],
+                    lines=3
+                )
+            
+            num_rounds = gr.Slider(
+                minimum=1,
+                maximum=5,
+                value=1,
+                step=1,
+                label="Conversation Rounds",
+                info="How many times each agent responds per user message"
+            )
+        
+        # Chat Panel
+        with gr.Column(scale=2):
+            chatbot = gr.Chatbot(
+                label="Conversation",
+                height=600,
+                type="messages",
+                show_copy_button=True,
+            )
+            
+            with gr.Row():
+                user_input = gr.Textbox(
+                    label="Your message",
+                    placeholder="Start a topic for the agents to discuss...",
+                    scale=4,
+                    lines=2
+                )
+                send_btn = gr.Button("Send", variant="primary", scale=1)
+            
+            clear_btn = gr.Button("Clear Conversation", variant="secondary")
+    
+    # Event handlers
+    send_btn.click(
+        fn=run_conversation_round,
+        inputs=[
+            user_input,
+            conversation_state,
+            num_rounds,
+            agent1_model, agent1_prompt, agent1_enabled,
+            agent2_model, agent2_prompt, agent2_enabled,
+            agent3_model, agent3_prompt, agent3_enabled,
+        ],
+        outputs=[conversation_state, chatbot],
+    ).then(
+        fn=lambda: "",
+        outputs=[user_input]
+    )
+    
+    user_input.submit(
+        fn=run_conversation_round,
+        inputs=[
+            user_input,
+            conversation_state,
+            num_rounds,
+            agent1_model, agent1_prompt, agent1_enabled,
+            agent2_model, agent2_prompt, agent2_enabled,
+            agent3_model, agent3_prompt, agent3_enabled,
+        ],
+        outputs=[conversation_state, chatbot],
+    ).then(
+        fn=lambda: "",
+        outputs=[user_input]
+    )
+    
+    clear_btn.click(
+        fn=clear_conversation,
+        outputs=[conversation_state, chatbot]
+    )
+
+
+if __name__ == "__main__":
+    demo.launch()
