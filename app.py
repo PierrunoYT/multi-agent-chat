@@ -191,11 +191,11 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
         with gr.Column(scale=1):
             gr.Markdown("## Agent Configuration")
             
-            with gr.Accordion("Agent 1", open=True):
+            with gr.Accordion("Agent 1 - Helpful Assistant", open=True):
                 agent1_enabled = gr.Checkbox(label="Enabled", value=True)
                 agent1_model = gr.Dropdown(
                     choices=AVAILABLE_MODELS,
-                    value="openai/gpt-4o",
+                    value="anthropic/claude-sonnet-4",
                     label="Model",
                     filterable=True,
                     allow_custom_value=True,
@@ -206,11 +206,11 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                     lines=3
                 )
             
-            with gr.Accordion("Agent 2", open=True):
+            with gr.Accordion("Agent 2 - Critical Thinker", open=True):
                 agent2_enabled = gr.Checkbox(label="Enabled", value=True)
                 agent2_model = gr.Dropdown(
                     choices=AVAILABLE_MODELS,
-                    value="anthropic/claude-sonnet-4",
+                    value="deepseek/deepseek-r1",
                     label="Model",
                     filterable=True,
                     allow_custom_value=True,
@@ -221,11 +221,11 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                     lines=3
                 )
             
-            with gr.Accordion("Agent 3", open=False):
+            with gr.Accordion("Agent 3 - Creative Problem Solver", open=False):
                 agent3_enabled = gr.Checkbox(label="Enabled", value=False)
                 agent3_model = gr.Dropdown(
                     choices=AVAILABLE_MODELS,
-                    value="google/gemini-2.0-flash-001",
+                    value="anthropic/claude-opus-4",
                     label="Model",
                     filterable=True,
                     allow_custom_value=True,
@@ -236,11 +236,11 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                     lines=3
                 )
             
-            with gr.Accordion("Agent 4", open=False):
+            with gr.Accordion("Agent 4 - Devil's Advocate", open=False):
                 agent4_enabled = gr.Checkbox(label="Enabled", value=False)
                 agent4_model = gr.Dropdown(
                     choices=AVAILABLE_MODELS,
-                    value="meta-llama/llama-3.3-70b-instruct",
+                    value="x-ai/grok-3",
                     label="Model",
                     filterable=True,
                     allow_custom_value=True,
@@ -251,11 +251,11 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                     lines=3
                 )
             
-            with gr.Accordion("Agent 5", open=False):
+            with gr.Accordion("Agent 5 - Synthesizer", open=False):
                 agent5_enabled = gr.Checkbox(label="Enabled", value=False)
                 agent5_model = gr.Dropdown(
                     choices=AVAILABLE_MODELS,
-                    value="deepseek/deepseek-chat-v3-0324",
+                    value="google/gemini-2.5-pro",
                     label="Model",
                     filterable=True,
                     allow_custom_value=True,
