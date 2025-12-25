@@ -36,6 +36,8 @@ DEFAULT_PROMPTS = {
     "Agent 1": "You are a helpful AI assistant. Be concise and informative.",
     "Agent 2": "You are a critical thinker who challenges ideas constructively. Question assumptions and offer alternative perspectives.",
     "Agent 3": "You are a creative problem solver. Think outside the box and suggest innovative solutions.",
+    "Agent 4": "You are a devil's advocate. Challenge the consensus and argue the opposite position to stress-test ideas.",
+    "Agent 5": "You are a synthesizer. Find common ground between different viewpoints and build unified conclusions.",
 }
 
 
@@ -94,6 +96,12 @@ def run_conversation_round(
     agent3_model: str,
     agent3_prompt: str,
     agent3_enabled: bool,
+    agent4_model: str,
+    agent4_prompt: str,
+    agent4_enabled: bool,
+    agent5_model: str,
+    agent5_prompt: str,
+    agent5_enabled: bool,
 ):
     """Run a conversation where agents discuss with each other."""
     if not user_input.strip():
@@ -111,6 +119,10 @@ def run_conversation_round(
         agents.append(("Agent 2", agent2_model, agent2_prompt))
     if agent3_enabled:
         agents.append(("Agent 3", agent3_model, agent3_prompt))
+    if agent4_enabled:
+        agents.append(("Agent 4", agent4_model, agent4_prompt))
+    if agent5_enabled:
+        agents.append(("Agent 5", agent5_model, agent5_prompt))
     
     if len(agents) < 2:
         # Need at least 2 agents to have a conversation
@@ -224,6 +236,36 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
                     lines=3
                 )
             
+            with gr.Accordion("Agent 4", open=False):
+                agent4_enabled = gr.Checkbox(label="Enabled", value=False)
+                agent4_model = gr.Dropdown(
+                    choices=AVAILABLE_MODELS,
+                    value="meta-llama/llama-3.3-70b-instruct",
+                    label="Model",
+                    filterable=True,
+                    allow_custom_value=True,
+                )
+                agent4_prompt = gr.Textbox(
+                    label="System Prompt",
+                    value=DEFAULT_PROMPTS["Agent 4"],
+                    lines=3
+                )
+            
+            with gr.Accordion("Agent 5", open=False):
+                agent5_enabled = gr.Checkbox(label="Enabled", value=False)
+                agent5_model = gr.Dropdown(
+                    choices=AVAILABLE_MODELS,
+                    value="deepseek/deepseek-chat-v3-0324",
+                    label="Model",
+                    filterable=True,
+                    allow_custom_value=True,
+                )
+                agent5_prompt = gr.Textbox(
+                    label="System Prompt",
+                    value=DEFAULT_PROMPTS["Agent 5"],
+                    lines=3
+                )
+            
             num_rounds = gr.Slider(
                 minimum=1,
                 maximum=5,
@@ -270,6 +312,8 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
             agent1_model, agent1_prompt, agent1_enabled,
             agent2_model, agent2_prompt, agent2_enabled,
             agent3_model, agent3_prompt, agent3_enabled,
+            agent4_model, agent4_prompt, agent4_enabled,
+            agent5_model, agent5_prompt, agent5_enabled,
         ],
         outputs=[conversation_state, chatbot],
     ).then(
@@ -287,6 +331,8 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
             agent1_model, agent1_prompt, agent1_enabled,
             agent2_model, agent2_prompt, agent2_enabled,
             agent3_model, agent3_prompt, agent3_enabled,
+            agent4_model, agent4_prompt, agent4_enabled,
+            agent5_model, agent5_prompt, agent5_enabled,
         ],
         outputs=[conversation_state, chatbot],
     ).then(
