@@ -185,6 +185,39 @@ def clear_conversation():
     return [], []
 
 
+def summarize_discussion(conversation: list[dict], summarizer_model: str):
+    """Summarize the discussion using the selected model."""
+    if not conversation:
+        yield conversation, format_conversation_for_display(conversation)
+        return
+    
+    # Build the conversation text for summarization
+    discussion_text = "\n\n".join([
+        f"[{msg.get('agent', 'Unknown')}]: {msg['content']}"
+        for msg in conversation
+    ])
+    
+    summary_prompt = """You are a skilled summarizer. Analyze the following multi-agent discussion and provide:
+
+1. **Key Points**: The main arguments and ideas presented
+2. **Areas of Agreement**: Where the agents aligned
+3. **Areas of Disagreement**: Conflicting viewpoints
+4. **Conclusion**: A synthesized takeaway from the discussion
+
+Be concise but comprehensive."""
+
+    api_messages = [{"role": "user", "content": f"Summarize this discussion:\n\n{discussion_text}"}]
+    
+    summary_label = f"Summary ({summarizer_model.split('/')[-1]})"
+    for partial in call_agent_stream(summarizer_model, summary_prompt, api_messages):
+        temp_conv = conversation + [{
+            "role": "assistant",
+            "content": partial,
+            "agent": summary_label
+        }]
+        yield temp_conv, format_conversation_for_display(temp_conv)
+
+
 def get_saved_presets() -> list[str]:
     """Get list of saved preset names."""
     presets = [f.stem for f in SETTINGS_DIR.glob("*.json")]
@@ -195,6 +228,7 @@ def save_settings(
     preset_name: str,
     num_rounds: int,
     enable_thinking: bool,
+    summarizer: str,
     agent1_model: str, agent1_prompt: str, agent1_enabled: bool,
     agent2_model: str, agent2_prompt: str, agent2_enabled: bool,
     agent3_model: str, agent3_prompt: str, agent3_enabled: bool,
@@ -208,6 +242,7 @@ def save_settings(
     settings = {
         "num_rounds": num_rounds,
         "enable_thinking": enable_thinking,
+        "summarizer_model": summarizer,
         "agents": [
             {"model": agent1_model, "prompt": agent1_prompt, "enabled": agent1_enabled},
             {"model": agent2_model, "prompt": agent2_prompt, "enabled": agent2_enabled},
@@ -227,11 +262,11 @@ def save_settings(
 def load_settings(preset_name: str):
     """Load settings from a JSON file."""
     if not preset_name:
-        return [gr.update()] * 17 + ["⚠️ Select a preset"]
+        return [gr.update()] * 18 + ["⚠️ Select a preset"]
     
     filepath = SETTINGS_DIR / f"{preset_name}.json"
     if not filepath.exists():
-        return [gr.update()] * 17 + [f"⚠️ Preset not found: {preset_name}"]
+        return [gr.update()] * 18 + [f"⚠️ Preset not found: {preset_name}"]
     
     with open(filepath, "r", encoding="utf-8") as f:
         settings = json.load(f)
@@ -241,6 +276,7 @@ def load_settings(preset_name: str):
     return (
         settings.get("num_rounds", 1),
         settings.get("enable_thinking", False),
+        settings.get("summarizer_model", "anthropic/claude-sonnet-4"),
         agents[0]["model"] if len(agents) > 0 else gr.update(),
         agents[0]["prompt"] if len(agents) > 0 else gr.update(),
         agents[0]["enabled"] if len(agents) > 0 else gr.update(),
@@ -362,6 +398,20 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
             )
             
             gr.Markdown("---")
+            gr.Markdown("### 📝 Summarizer")
+            
+            summarizer_model = gr.Dropdown(
+                choices=AVAILABLE_MODELS,
+                value="anthropic/claude-sonnet-4",
+                label="Summarizer Model",
+                filterable=True,
+                allow_custom_value=True,
+                info="Model that summarizes the discussion"
+            )
+            
+            summarize_btn = gr.Button("📝 Summarize Discussion", variant="secondary")
+            
+            gr.Markdown("---")
             gr.Markdown("### 💾 Presets")
             
             with gr.Row():
@@ -446,6 +496,12 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
         outputs=[conversation_state, chatbot]
     )
     
+    summarize_btn.click(
+        fn=summarize_discussion,
+        inputs=[conversation_state, summarizer_model],
+        outputs=[conversation_state, chatbot]
+    )
+    
     # Save/Load preset handlers
     save_btn.click(
         fn=save_settings,
@@ -453,6 +509,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
             preset_name_input,
             num_rounds,
             enable_thinking,
+            summarizer_model,
             agent1_model, agent1_prompt, agent1_enabled,
             agent2_model, agent2_prompt, agent2_enabled,
             agent3_model, agent3_prompt, agent3_enabled,
@@ -468,6 +525,7 @@ with gr.Blocks(title="Multi-Agent Chat", theme=gr.themes.Soft()) as demo:
         outputs=[
             num_rounds,
             enable_thinking,
+            summarizer_model,
             agent1_model, agent1_prompt, agent1_enabled,
             agent2_model, agent2_prompt, agent2_enabled,
             agent3_model, agent3_prompt, agent3_enabled,
